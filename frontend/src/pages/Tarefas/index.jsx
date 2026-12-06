@@ -112,26 +112,34 @@ function Tarefas() {
     }
 
     try {
+      let resposta;
+      let mensagemSucesso;
+
       if (modoEdicao) {
-        await api.put(`/tarefas/tarefas/${idEdicao}`, {
+        resposta = await api.put(`/tarefas/tarefas/${idEdicao}`, {
           titulo: tarefa.titulo,
           descricao: tarefa.descricao,
           funcionario_id: tarefa.responsavel,
           prazo: tarefa.prazo,
           finalizado: tarefa.finalizado,
         });
-
-        alert("Tarefa editada com sucesso!");
+        mensagemSucesso = "Tarefa editada com sucesso!";
       } else {
-        await api.post("/tarefas/tarefas/criar", {
+        resposta = await api.post("/tarefas/tarefas/criar", {
           titulo: tarefa.titulo,
           descricao: tarefa.descricao,
           funcionario_id: tarefa.responsavel,
           prazo: tarefa.prazo,
           finalizado: tarefa.finalizado,
         });
+        mensagemSucesso = "Tarefa criada com sucesso!";
+      }
 
-        alert("Tarefa criada no banco!");
+      const alertaWhatsapp = resposta.data.whatsapp_alerta;
+      if (alertaWhatsapp && alertaWhatsapp.status !== "nao_necessario") {
+        alert(`${mensagemSucesso}\n\nAviso WhatsApp: ${alertaWhatsapp.mensagem}`);
+      } else {
+        alert(mensagemSucesso);
       }
 
       limparFormulario();

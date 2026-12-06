@@ -1,0 +1,5 @@
+ALTER TABLE funcionarios
+ADD COLUMN IF NOT EXISTS whatsapp_opt_in BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE funcionarios
+ADD COLUMN IF NOT EXISTS whatsapp_opt_in_at TIMESTAMPTZ;

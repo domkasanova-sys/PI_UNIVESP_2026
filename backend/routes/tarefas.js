@@ -2,6 +2,55 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const autenticarAdmin = require("../middleware/autenticarAdmin");
+const { enviarModeloWhatsApp, obterStatusWhatsApp } = require("../services/whatsapp");
+
+async function notificarTarefaWhatsApp(tarefa) {
+  if (!tarefa.funcionario_id) {
+    return { status: "ignorado", mensagem: "A tarefa está sem funcionário responsável." };
+  }
+
+  const statusConfiguracao = obterStatusWhatsApp();
+  if (!statusConfiguracao.apiConfigurada || !statusConfiguracao.templateTarefaConfigurado) {
+    return {
+      status: "nao_configurado",
+      mensagem: "Configure a API e o modelo de tarefa do WhatsApp no Render.",
+    };
+  }
+
+  try {
+    const funcionario = await pool.query(
+      `SELECT nome, telefone_whatsapp, whatsapp_opt_in
+       FROM funcionarios
+       WHERE id = $1`,
+      [tarefa.funcionario_id],
+    );
+
+    if (funcionario.rowCount === 0) {
+      return { status: "falhou", mensagem: "Funcionário responsável não encontrado." };
+    }
+
+    const destinatario = funcionario.rows[0];
+    if (!destinatario.whatsapp_opt_in) {
+      return { status: "ignorado", mensagem: "O funcionário não autorizou avisos pelo WhatsApp." };
+    }
+    if (!destinatario.telefone_whatsapp) {
+      return { status: "ignorado", mensagem: "O funcionário não tem telefone WhatsApp cadastrado." };
+    }
+
+    const prazo = tarefa.prazo
+      ? String(tarefa.prazo).slice(0, 10).split("-").reverse().join("/")
+      : "Sem prazo";
+    await enviarModeloWhatsApp({
+      telefone: destinatario.telefone_whatsapp,
+      nomeModelo: process.env.WHATSAPP_TEMPLATE_TAREFA,
+      parametros: [destinatario.nome, tarefa.titulo, prazo],
+    });
+
+    return { status: "aceito", mensagem: "A API do WhatsApp aceitou o aviso." };
+  } catch (error) {
+    return { status: "falhou", mensagem: error.message };
+  }
+}
 
 function removerAcentos(valor) {
   return String(valor || "")
@@ -341,7 +390,7 @@ router.patch("/tarefas/:id/execucao", async (req, res) => {
   }
 });
 
-router.post("/tarefas/criar", async (req, res) => {
+router.post("/tarefas/criar", autenticarAdmin, async (req, res) => {
   const { titulo, descricao, funcionario_id, prazo } = req.body;
   const finalizado = typeof req.body.finalizado === "boolean"
     ? req.body.finalizado
@@ -355,17 +404,29 @@ router.post("/tarefas/criar", async (req, res) => {
       [titulo, descricao, funcionario_id || null, prazo, finalizado]
     );
 
-    res.status(201).json(result.rows[0]);
+    const whatsapp_alerta = await notificarTarefaWhatsApp(result.rows[0]);
+    res.status(201).json({ ...result.rows[0], whatsapp_alerta });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-router.put("/tarefas/:id", async (req, res) => {
+router.put("/tarefas/:id", autenticarAdmin, async (req, res) => {
   const { id } = req.params;
   const { titulo, descricao, funcionario_id, prazo, finalizado, observacao } = req.body;
 
   try {
+    const anterior = await pool.query(
+      `SELECT titulo, descricao, funcionario_id, prazo
+       FROM tarefas
+       WHERE id = $1`,
+      [id],
+    );
+
+    if (anterior.rowCount === 0) {
+      return res.status(404).json({ message: "Tarefa não encontrada" });
+    }
+
     const result = await pool.query(
       `UPDATE tarefas 
        SET titulo = $1,
@@ -383,7 +444,20 @@ router.put("/tarefas/:id", async (req, res) => {
       return res.status(404).json({ message: "Tarefa não encontrada" });
     }
 
-    res.status(200).json(result.rows[0]);
+    const tarefaAtualizada = result.rows[0];
+    const tarefaAnterior = anterior.rows[0];
+    const responsavelMudou =
+      Number(tarefaAnterior.funcionario_id || 0) !== Number(tarefaAtualizada.funcionario_id || 0);
+    const detalhesMudaram =
+      tarefaAnterior.titulo !== tarefaAtualizada.titulo ||
+      tarefaAnterior.descricao !== tarefaAtualizada.descricao ||
+      String(tarefaAnterior.prazo || "").slice(0, 10) !==
+        String(tarefaAtualizada.prazo || "").slice(0, 10);
+    const whatsapp_alerta = responsavelMudou || detalhesMudaram
+      ? await notificarTarefaWhatsApp(tarefaAtualizada)
+      : { status: "nao_necessario" };
+
+    res.status(200).json({ ...tarefaAtualizada, whatsapp_alerta });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

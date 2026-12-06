@@ -11,6 +11,7 @@ function Funcionarios() {
   const inputCargo = useRef(null);
   const inputUsuario = useRef(null);
   const inputWhatsapp = useRef(null);
+  const inputWhatsappOptIn = useRef(null);
   const inputSenha = useRef(null);
 
   function validateFields() {
@@ -36,6 +37,11 @@ function Funcionarios() {
 
     if (senha && senha.length < 6) {
       alert("A senha deve ter pelo menos 6 caracteres.");
+      return false;
+    }
+
+    if (inputWhatsappOptIn.current.checked && !inputWhatsapp.current.value.trim()) {
+      alert("Cadastre um telefone antes de autorizar mensagens pelo WhatsApp.");
       return false;
     }
 
@@ -72,6 +78,7 @@ function Funcionarios() {
       cargo: inputCargo.current.value.trim(),
       username: inputUsuario.current.value.trim() || null,
       telefone_whatsapp: inputWhatsapp.current.value.trim() || null,
+      whatsapp_opt_in: inputWhatsappOptIn.current.checked,
       senha: inputSenha.current.value || null,
     };
 
@@ -129,6 +136,7 @@ function Funcionarios() {
     inputCargo.current.value = funcionario.cargo;
     inputUsuario.current.value = funcionario.username || "";
     inputWhatsapp.current.value = funcionario.telefone_whatsapp || "";
+    inputWhatsappOptIn.current.checked = funcionario.whatsapp_opt_in === true;
     inputSenha.current.value = "";
   }
 
@@ -138,6 +146,7 @@ function Funcionarios() {
     inputCargo.current.value = "";
     inputUsuario.current.value = "";
     inputWhatsapp.current.value = "";
+    inputWhatsappOptIn.current.checked = false;
     inputSenha.current.value = "";
   }
 
@@ -203,6 +212,17 @@ function Funcionarios() {
             autoComplete="tel"
             ref={inputWhatsapp}
           />
+          <label className="whatsappConsentimento">
+            <input
+              type="checkbox"
+              name="whatsapp_opt_in"
+              ref={inputWhatsappOptIn}
+            />
+            <span>
+              Funcionário autorizou mensagens pelo WhatsApp
+              <small>Marque somente após confirmar a autorização com o funcionário.</small>
+            </span>
+          </label>
           <input
             className="inputForm"
             name="senha"
@@ -228,6 +248,7 @@ function Funcionarios() {
               <th className="th">Cargo</th>
               <th className="th">Usuário</th>
               <th className="th">WhatsApp</th>
+              <th className="th">Autorização</th>
               <th className="th">Ações</th>
             </tr>
           </thead>
@@ -245,6 +266,9 @@ function Funcionarios() {
                 </td>
                 <td className="td">
                   {funcionario.telefone_whatsapp || "NÃO CADASTRADO"}
+                </td>
+                <td className="td">
+                  {funcionario.whatsapp_opt_in ? "AUTORIZADO" : "NÃO AUTORIZADO"}
                 </td>
                 <td className="td">
                   <div className="acoes">

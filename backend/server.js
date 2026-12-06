@@ -16,6 +16,7 @@ app.use('/funcionarios', require('./routes/funcionarios'));
 app.use('/escalas', require('./routes/escalas'));
 app.use('/tarefas', require('./routes/tarefas'));
 app.use('/checklist', require('./routes/checklist'));
+app.use('/whatsapp', require('./routes/whatsapp'));
 
 app.get('/test-db', async (req, res) => {
   try {
@@ -36,6 +37,8 @@ async function iniciarServidor() {
       "002_foto_perfil.sql",
       "003_checklist_ordem.sql",
       "004_funcionario_telefone_whatsapp.sql",
+      "005_whatsapp_opt_in.sql",
+      "005_whatsapp_opt_in.sql",
     ]) {
       const migracao = fs.readFileSync(
         path.join(__dirname, "migrations", arquivoMigracao),

@@ -9,6 +9,7 @@ function Sidebar({ ativo, usuario }) {
     { nome: "Gestão de Funcionários", href: "/funcionarios" },
     { nome: "Gestão de Escalas", href: "/escalas" },
     { nome: "Gestão de Tarefas", href: "/tarefas" },
+    { nome: "Recados WhatsApp", href: "/whatsapp" },
     {nome: "Checklist", href: "/checklist"},
   ];
 

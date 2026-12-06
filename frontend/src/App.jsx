@@ -8,6 +8,7 @@ import Perfil from './pages/Perfil';
 import Checklist from './pages/checklist/checklist';
 import MinhaEscala from './pages/MinhaEscala';
 import MinhasTarefas from './pages/MinhasTarefas';
+import WhatsApp from './pages/WhatsApp';
 import { getUsuarioLogado, isAdmin } from './utils/session';
 
 function RotaAdmin({ children }) {
@@ -48,6 +49,7 @@ function App() {
         <Route path="/funcionarios" element={<RotaAdmin><Funcionarios /></RotaAdmin>} />
         <Route path="/escalas" element={<RotaAdmin><Escalas /></RotaAdmin>} />
         <Route path="/tarefas" element={<RotaAdmin><Tarefas /></RotaAdmin>} />
+        <Route path="/whatsapp" element={<RotaAdmin><WhatsApp /></RotaAdmin>} />
         <Route path="/checklist" element={<RotaPrivada><Checklist /></RotaPrivada>} />
         <Route path="/perfil/:id" element={<RotaPrivada><Perfil /></RotaPrivada>} />
         <Route path="/ver-perfil" element={<RotaPrivada><Perfil /></RotaPrivada>} />

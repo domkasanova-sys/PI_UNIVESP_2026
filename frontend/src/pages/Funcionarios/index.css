@@ -60,6 +60,24 @@
   outline: none;
 }
 
+.whatsappConsentimento {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #333;
+  font-size: 13px;
+}
+
+.whatsappConsentimento input {
+  margin-top: 2px;
+}
+
+.whatsappConsentimento small {
+  display: block;
+  margin-top: 4px;
+  color: #666;
+}
+
 .btnAdicionar {
   padding: 10px 20px;
   background: #3b9fd1;
