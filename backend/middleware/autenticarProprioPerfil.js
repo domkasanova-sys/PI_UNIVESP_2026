@@ -35,7 +35,7 @@ function autenticarProprioPerfil(req, res, next) {
     return res.status(400).json({ error: "Identificador do funcionário inválido." });
   }
   if (idUsuario !== idPerfil) {
-    return res.status(403).json({ error: "Só é permitido alterar a própria foto." });
+    return res.status(403).json({ error: "Só é permitido alterar o próprio perfil." });
   }
 
   return next();

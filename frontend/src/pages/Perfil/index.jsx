@@ -98,14 +98,13 @@ function VerPerfil() {
         nome: formulario.nome,
         username: formulario.username || null,
         cargo: formulario.cargo,
-        is_admin: usuario.is_admin,
       };
 
       if (formulario.senha) {
         dadosPerfil.senha = formulario.senha;
       }
 
-      const { data } = await api.put(`/funcionarios/${usuario.id}`, dadosPerfil);
+      const { data } = await api.put(`/funcionarios/${usuario.id}/perfil`, dadosPerfil);
 
       const usuarioAtualizado = data || { ...usuario, ...formulario };
       setUsuario(usuarioAtualizado);

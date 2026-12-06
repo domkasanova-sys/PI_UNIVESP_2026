@@ -10,6 +10,27 @@ function idValido(valor) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+function validarTelefoneWhatsapp(valor) {
+  if (valor === undefined) {
+    return { presente: false, valor: null };
+  }
+
+  if (valor === null) {
+    return { presente: true, valor: null };
+  }
+
+  if (typeof valor !== "string") {
+    return { presente: true, erro: "O telefone WhatsApp deve ser um texto." };
+  }
+
+  const telefone = valor.trim();
+  if (telefone.length > 32) {
+    return { presente: true, erro: "O telefone WhatsApp deve ter até 32 caracteres." };
+  }
+
+  return { presente: true, valor: telefone || null };
+}
+
 router.get("/:id/foto", async (req, res) => {
   const id = idValido(req.params.id);
   if (!id) {
@@ -121,14 +142,38 @@ router.get("/", async (req, res) => {
   }
 });
 
+router.get("/admin", autenticarAdmin, async (req, res) => {
+  const { nome } = req.query;
+
+  try {
+    const result = await pool.query(
+      `SELECT id, nome, cargo, username, telefone_whatsapp, is_admin,
+              foto_perfil_atualizada_em
+       FROM funcionarios
+       WHERE ($1::text IS NULL OR nome ILIKE $2)
+       ORDER BY nome`,
+      [nome || null, nome ? `%${nome}%` : null],
+    );
+
+    return res.status(200).json(result.rows);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 router.post("/criar", autenticarAdmin, async (req, res) => {
-  const { nome, cargo, username, senha, is_admin } = req.body;
+  const { nome, cargo, username, senha, is_admin, telefone_whatsapp } = req.body;
   const nomeLimpo = typeof nome === "string" ? nome.trim() : "";
   const cargoLimpo = typeof cargo === "string" ? cargo.trim() : "";
   const usuarioLimpo = typeof username === "string" ? username.trim() : "";
+  const telefone = validarTelefoneWhatsapp(telefone_whatsapp);
 
   if (!nomeLimpo || !cargoLimpo) {
     return res.status(400).json({ error: "Nome e cargo são obrigatórios." });
+  }
+
+  if (telefone.erro) {
+    return res.status(400).json({ error: telefone.erro });
   }
 
   if (usuarioLimpo && !senha) {
@@ -149,10 +194,10 @@ router.post("/criar", autenticarAdmin, async (req, res) => {
       : null;
 
     const result = await pool.query(
-      `INSERT INTO funcionarios (nome, cargo, username, senha, is_admin) 
-            VALUES ($1, $2, $3, $4, $5)
-            RETURNING *`,
-      [nomeLimpo, cargoLimpo, usuarioLimpo || null, senhaHash, is_admin === true],
+      `INSERT INTO funcionarios (nome, cargo, username, senha, is_admin, telefone_whatsapp)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, nome, cargo, username, is_admin, telefone_whatsapp`,
+      [nomeLimpo, cargoLimpo, usuarioLimpo || null, senhaHash, is_admin === true, telefone.valor],
     );
 
     res.status(201).json(result.rows[0]);
@@ -166,14 +211,19 @@ router.post("/criar", autenticarAdmin, async (req, res) => {
 });
 
 router.post("/criar/interno", autenticarAdmin, async (req, res) => {
-  const { nome, cargo, username, senha, is_admin } = req.body;
+  const { nome, cargo, username, senha, is_admin, telefone_whatsapp } = req.body;
   const nomeLimpo = typeof nome === "string" ? nome.trim() : "";
   const cargoLimpo = typeof cargo === "string" ? cargo.trim() : "";
   const usuarioLimpo = typeof username === "string" ? username.trim() : "";
+  const telefone = validarTelefoneWhatsapp(telefone_whatsapp);
 
   try {
     if (!nomeLimpo || !cargoLimpo) {
       return res.status(400).json({ error: "Nome e cargo são obrigatórios." });
+    }
+
+    if (telefone.erro) {
+      return res.status(400).json({ error: telefone.erro });
     }
 
     if (usuarioLimpo && !senha) {
@@ -182,10 +232,10 @@ router.post("/criar/interno", autenticarAdmin, async (req, res) => {
 
     const senhaHash = usuarioLimpo && senha ? await bcrypt.hash(senha, 10) : null;
     const result = await pool.query(
-      `INSERT INTO funcionarios (nome, cargo, username, senha, is_admin)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
-      [nomeLimpo, cargoLimpo, usuarioLimpo || null, senhaHash, is_admin === true],
+      `INSERT INTO funcionarios (nome, cargo, username, senha, is_admin, telefone_whatsapp)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, nome, cargo, username, is_admin, telefone_whatsapp`,
+      [nomeLimpo, cargoLimpo, usuarioLimpo || null, senhaHash, is_admin === true, telefone.valor],
     );
 
     res.status(201).json(result.rows[0]);
@@ -199,12 +249,47 @@ router.post("/criar/interno", autenticarAdmin, async (req, res) => {
 });
 
 
-router.put("/:id", autenticarAdmin, async (req, res) => {
-  const { id } = req.params;
-  const { nome, cargo, username, senha, is_admin } = req.body;
-  const usuarioLimpo = typeof username === "string" ? username.trim() : null;
+router.put("/:id/perfil", autenticarProprioPerfil, async (req, res) => {
+  const id = idValido(req.params.id);
+  const { nome, cargo, username, senha } = req.body;
 
   try {
+    const senhaHash = senha ? await bcrypt.hash(senha, 10) : null;
+    const result = await pool.query(
+      `UPDATE funcionarios
+       SET nome = COALESCE($1, nome),
+           cargo = COALESCE($2, cargo),
+           username = COALESCE($3, username),
+           senha = COALESCE($4, senha)
+       WHERE id = $5
+       RETURNING id, nome, cargo, username, is_admin, foto_perfil_atualizada_em`,
+      [nome, cargo, username, senhaHash, id],
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: "Funcionário não encontrado." });
+    }
+
+    return res.status(200).json(result.rows[0]);
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({ error: "Este usuário já está cadastrado." });
+    }
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+router.put("/:id", autenticarAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { nome, cargo, username, senha, is_admin, telefone_whatsapp } = req.body;
+  const usuarioLimpo = typeof username === "string" ? username.trim() : null;
+  const telefone = validarTelefoneWhatsapp(telefone_whatsapp);
+
+  try {
+    if (telefone.erro) {
+      return res.status(400).json({ error: telefone.erro });
+    }
+
     if (senha && !usuarioLimpo) {
       return res.status(400).json({ error: "Informe o usuário para definir uma senha." });
     }
@@ -236,10 +321,11 @@ router.put("/:id", autenticarAdmin, async (req, res) => {
                     cargo = COALESCE($2, cargo),
                     username = COALESCE($3, username),
                     is_admin = COALESCE($4, is_admin),
-                    senha = COALESCE($5, senha)
-            WHERE id = $6
-          RETURNING id, nome, cargo, username, is_admin, foto_perfil_atualizada_em`,
-      [nome, cargo, username, is_admin, senhaHash, id],
+                    senha = COALESCE($5, senha),
+                    telefone_whatsapp = CASE WHEN $6 THEN $7 ELSE telefone_whatsapp END
+            WHERE id = $8
+          RETURNING id, nome, cargo, username, telefone_whatsapp, is_admin, foto_perfil_atualizada_em`,
+      [nome, cargo, usuarioLimpo, is_admin, senhaHash, telefone.presente, telefone.valor, id],
     );
 
     if (result.rowCount === 0) {

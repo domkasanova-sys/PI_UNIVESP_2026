@@ -10,6 +10,7 @@ function Funcionarios() {
   const inputNome = useRef(null);
   const inputCargo = useRef(null);
   const inputUsuario = useRef(null);
+  const inputWhatsapp = useRef(null);
   const inputSenha = useRef(null);
 
   function validateFields() {
@@ -42,7 +43,7 @@ function Funcionarios() {
   }
 
   async function carregarFuncionarios() {
-    const { data } = await api.get("/funcionarios");
+    const { data } = await api.get("/funcionarios/admin");
     setFuncionarios(data);
   }
 
@@ -54,7 +55,7 @@ function Funcionarios() {
       return;
     }
 
-    const { data } = await api.get("/funcionarios", {
+    const { data } = await api.get("/funcionarios/admin", {
       params: { nome },
     });
 
@@ -70,6 +71,7 @@ function Funcionarios() {
       nome: inputNome.current.value.trim(),
       cargo: inputCargo.current.value.trim(),
       username: inputUsuario.current.value.trim() || null,
+      telefone_whatsapp: inputWhatsapp.current.value.trim() || null,
       senha: inputSenha.current.value || null,
     };
 
@@ -126,6 +128,7 @@ function Funcionarios() {
     inputNome.current.value = funcionario.nome;
     inputCargo.current.value = funcionario.cargo;
     inputUsuario.current.value = funcionario.username || "";
+    inputWhatsapp.current.value = funcionario.telefone_whatsapp || "";
     inputSenha.current.value = "";
   }
 
@@ -134,13 +137,14 @@ function Funcionarios() {
     inputNome.current.value = "";
     inputCargo.current.value = "";
     inputUsuario.current.value = "";
+    inputWhatsapp.current.value = "";
     inputSenha.current.value = "";
   }
 
   useEffect(() => {
     let ativo = true;
 
-    api.get("/funcionarios").then(({ data }) => {
+    api.get("/funcionarios/admin").then(({ data }) => {
       if (ativo) {
         setFuncionarios(data);
       }
@@ -192,6 +196,15 @@ function Funcionarios() {
           />
           <input
             className="inputForm"
+            name="telefone_whatsapp"
+            type="tel"
+            placeholder="WhatsApp, ex.: +55 11 99999-9999"
+            maxLength={32}
+            autoComplete="tel"
+            ref={inputWhatsapp}
+          />
+          <input
+            className="inputForm"
             name="senha"
             type="password"
             placeholder={editandoId ? "Nova senha (opcional)" : "Senha (opcional)"}
@@ -214,6 +227,7 @@ function Funcionarios() {
               <th className="th">Nome</th>
               <th className="th">Cargo</th>
               <th className="th">Usuário</th>
+              <th className="th">WhatsApp</th>
               <th className="th">Ações</th>
             </tr>
           </thead>
@@ -228,6 +242,9 @@ function Funcionarios() {
                   className={`td ${!funcionario.username ? "naoAutenticado" : ""}`}
                 >
                   {funcionario.username || "NÃO CADASTRADO"}
+                </td>
+                <td className="td">
+                  {funcionario.telefone_whatsapp || "NÃO CADASTRADO"}
                 </td>
                 <td className="td">
                   <div className="acoes">

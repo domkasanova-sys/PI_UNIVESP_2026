@@ -35,6 +35,7 @@ async function iniciarServidor() {
       "001_tarefas_observacao.sql",
       "002_foto_perfil.sql",
       "003_checklist_ordem.sql",
+      "004_funcionario_telefone_whatsapp.sql",
     ]) {
       const migracao = fs.readFileSync(
         path.join(__dirname, "migrations", arquivoMigracao),
