@@ -10,12 +10,34 @@ function Funcionarios() {
   const inputNome = useRef(null);
   const inputCargo = useRef(null);
   const inputUsuario = useRef(null);
+  const inputSenha = useRef(null);
 
   function validateFields() {
-    if (!inputNome.current.value || !inputCargo.current.value) {
-      alert("Preencha todos os campos!");
+    const nome = inputNome.current.value.trim();
+    const cargo = inputCargo.current.value.trim();
+    const username = inputUsuario.current.value.trim();
+    const senha = inputSenha.current.value;
+
+    if (!nome || !cargo) {
+      alert("Preencha nome e cargo!");
       return false;
     }
+
+    if (username && !senha && !editandoId) {
+      alert("Informe uma senha para o usuário.");
+      return false;
+    }
+
+    if (!username && senha) {
+      alert("Informe o usuário para definir uma senha.");
+      return false;
+    }
+
+    if (senha && senha.length < 6) {
+      alert("A senha deve ter pelo menos 6 caracteres.");
+      return false;
+    }
+
     return true;
   }
 
@@ -44,23 +66,26 @@ function Funcionarios() {
       return;
     }
 
-    if (editandoId) {
-      await api.put(`/funcionarios/${editandoId}`, {
-        nome: inputNome.current.value,
-        cargo: inputCargo.current.value,
-        username: inputUsuario.current.value || null
-      });
-    } else {
-      await api.post("/funcionarios/criar", {
-        nome: inputNome.current.value,
-        cargo: inputCargo.current.value,
-        username: inputUsuario.current.value || null
-      });
-    }
+    const dados = {
+      nome: inputNome.current.value.trim(),
+      cargo: inputCargo.current.value.trim(),
+      username: inputUsuario.current.value.trim() || null,
+      senha: inputSenha.current.value || null,
+    };
 
-    alert(`Funcionário ${editandoId ? "atualizado" : "adicionado"} com sucesso!`);
-    limparCampos();
-    carregarFuncionarios();
+    try {
+      if (editandoId) {
+        await api.put(`/funcionarios/${editandoId}`, dados);
+      } else {
+        await api.post("/funcionarios/criar", dados);
+      }
+
+      alert(`Funcionário ${editandoId ? "atualizado" : "adicionado"} com sucesso!`);
+      limparCampos();
+      carregarFuncionarios();
+    } catch (error) {
+      alert(error.response?.data?.error || error.response?.data?.message || "Não foi possível salvar o funcionário.");
+    }
   }
 
   async function deletarFuncionario(id) {
@@ -83,7 +108,8 @@ function Funcionarios() {
     setEditandoId(funcionario.id);
     inputNome.current.value = funcionario.nome;
     inputCargo.current.value = funcionario.cargo;
-    inputUsuario.current.value = funcionario.username || "NÃO CADASTRADO";
+    inputUsuario.current.value = funcionario.username || "";
+    inputSenha.current.value = "";
   }
 
   function limparCampos() {
@@ -91,6 +117,7 @@ function Funcionarios() {
     inputNome.current.value = "";
     inputCargo.current.value = "";
     inputUsuario.current.value = "";
+    inputSenha.current.value = "";
   }
 
   useEffect(() => {
@@ -145,6 +172,14 @@ function Funcionarios() {
             name="usuario"
             placeholder="Usuário (opcional)"
             ref={inputUsuario}
+          />
+          <input
+            className="inputForm"
+            name="senha"
+            type="password"
+            placeholder={editandoId ? "Nova senha (opcional)" : "Senha (opcional)"}
+            ref={inputSenha}
+            autoComplete="new-password"
           />
           <button className="btnAdicionar" onClick={gravarFuncionario}>
             {editandoId ? "Salvar" : "Adicionar"}

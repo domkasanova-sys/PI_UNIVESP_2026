@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require("../db");
 const bcrypt = require("bcrypt");
 const autenticarProprioPerfil = require("../middleware/autenticarProprioPerfil");
+const autenticarAdmin = require("../middleware/autenticarAdmin");
 
 function idValido(valor) {
   const id = Number(valor);
@@ -120,48 +121,113 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.post("/criar", async (req, res) => {
+router.post("/criar", autenticarAdmin, async (req, res) => {
   const { nome, cargo, username, senha, is_admin } = req.body;
+  const nomeLimpo = typeof nome === "string" ? nome.trim() : "";
+  const cargoLimpo = typeof cargo === "string" ? cargo.trim() : "";
+  const usuarioLimpo = typeof username === "string" ? username.trim() : "";
+
+  if (!nomeLimpo || !cargoLimpo) {
+    return res.status(400).json({ error: "Nome e cargo são obrigatórios." });
+  }
+
+  if (usuarioLimpo && !senha) {
+    return res.status(400).json({ error: "Informe uma senha para o usuário." });
+  }
+
+  if (!usuarioLimpo && senha) {
+    return res.status(400).json({ error: "Informe o usuário para definir uma senha." });
+  }
+
+  if (senha && typeof senha === "string" && senha.length < 6) {
+    return res.status(400).json({ error: "A senha deve ter pelo menos 6 caracteres." });
+  }
 
   try {
+    const senhaHash = usuarioLimpo && senha
+      ? await bcrypt.hash(senha, 10)
+      : null;
+
     const result = await pool.query(
       `INSERT INTO funcionarios (nome, cargo, username, senha, is_admin) 
             VALUES ($1, $2, $3, $4, $5)
             RETURNING *`,
-      [nome, cargo, username || null, senha || null, is_admin || false],
+      [nomeLimpo, cargoLimpo, usuarioLimpo || null, senhaHash, is_admin === true],
     );
 
     res.status(201).json(result.rows[0]);
 
   } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({ error: "Este usuário já está cadastrado." });
+    }
     res.status(500).json({ error: error.message });
   }
 });
 
-router.post("/criar/interno", async (req, res) => {
-  const { nome, cargo, username, is_admin } = req.body;
+router.post("/criar/interno", autenticarAdmin, async (req, res) => {
+  const { nome, cargo, username, senha, is_admin } = req.body;
+  const nomeLimpo = typeof nome === "string" ? nome.trim() : "";
+  const cargoLimpo = typeof cargo === "string" ? cargo.trim() : "";
+  const usuarioLimpo = typeof username === "string" ? username.trim() : "";
 
   try {
+    if (!nomeLimpo || !cargoLimpo) {
+      return res.status(400).json({ error: "Nome e cargo são obrigatórios." });
+    }
+
+    if (usuarioLimpo && !senha) {
+      return res.status(400).json({ error: "Informe uma senha para o usuário." });
+    }
+
+    const senhaHash = usuarioLimpo && senha ? await bcrypt.hash(senha, 10) : null;
     const result = await pool.query(
-      `INSERT INTO funcionarios (nome, cargo, username) 
-            VALUES ($1, $2, $3),
-            RETURNING *`,
-      [nome, cargo, username || null],
+      `INSERT INTO funcionarios (nome, cargo, username, senha, is_admin)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [nomeLimpo, cargoLimpo, usuarioLimpo || null, senhaHash, is_admin === true],
     );
 
     res.status(201).json(result.rows[0]);
 
   } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({ error: "Este usuário já está cadastrado." });
+    }
     res.status(500).json({ error: error.message });
   }
 });
 
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", autenticarAdmin, async (req, res) => {
   const { id } = req.params;
   const { nome, cargo, username, senha, is_admin } = req.body;
+  const usuarioLimpo = typeof username === "string" ? username.trim() : null;
 
   try {
+    if (senha && !usuarioLimpo) {
+      return res.status(400).json({ error: "Informe o usuário para definir uma senha." });
+    }
+
+    if (senha && typeof senha === "string" && senha.length < 6) {
+      return res.status(400).json({ error: "A senha deve ter pelo menos 6 caracteres." });
+    }
+
+    if (usuarioLimpo && !senha) {
+      const atual = await pool.query(
+        "SELECT username FROM funcionarios WHERE id = $1",
+        [id],
+      );
+
+      if (atual.rowCount === 0) {
+        return res.status(404).json({ error: "Funcionário não encontrado." });
+      }
+
+      if (atual.rows[0].username !== usuarioLimpo) {
+        return res.status(400).json({ error: "Informe uma senha ao cadastrar o novo usuário." });
+      }
+    }
+
     const senhaHash = senha ? await bcrypt.hash(senha, 10) : null;
 
     const result = await pool.query(
@@ -182,11 +248,14 @@ router.put("/:id", async (req, res) => {
 
     res.status(200).json(result.rows[0]);
   } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({ error: "Este usuário já está cadastrado." });
+    }
     res.status(500).json({ error: error.message });
   }
 });
 
-router.put("/:id/admin", async (req, res) => {
+router.put("/:id/admin", autenticarAdmin, async (req, res) => {
   const { id } = req.params;
   const { is_admin } = req.body;
 
@@ -210,7 +279,7 @@ router.put("/:id/admin", async (req, res) => {
   }
 });
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", autenticarAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {
