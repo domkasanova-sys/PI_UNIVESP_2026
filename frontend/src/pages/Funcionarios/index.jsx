@@ -89,10 +89,27 @@ function Funcionarios() {
   }
 
   async function deletarFuncionario(id) {
-    if (window.confirm("Tem certeza que deseja excluir este funcionário?")) {
+    try {
+      const { data: resumo } = await api.get(
+        `/funcionarios/${id}/exclusao-resumo`
+      );
+      const mensagem =
+        `Excluir permanentemente ${resumo.nome}?\n\n` +
+        `Tarefas em aberto: ${resumo.tarefas_abertas}\n` +
+        `Tarefas concluídas: ${resumo.tarefas_concluidas}\n` +
+        `Itens do checklist concluídos: ${resumo.itens_checklist_concluidos}\n` +
+        `Registros de escala: ${resumo.escalas}\n\n` +
+        "Os registros relacionados também serão apagados. Esta ação não pode ser desfeita.";
+
+      if (!window.confirm(mensagem)) {
+        return;
+      }
+
       await api.delete(`/funcionarios/${id}`);
-      alert("Funcionário excluído com sucesso!");
+      alert("Funcionário e registros relacionados excluídos com sucesso!");
       carregarFuncionarios();
+    } catch (error) {
+      alert(error.response?.data?.error || error.response?.data?.message || "Não foi possível excluir o funcionário.");
     }
   }
 

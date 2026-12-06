@@ -279,20 +279,80 @@ router.put("/:id/admin", autenticarAdmin, async (req, res) => {
   }
 });
 
-router.delete("/:id", autenticarAdmin, async (req, res) => {
-  const { id } = req.params;
+router.get("/:id/exclusao-resumo", autenticarAdmin, async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: "Identificador do funcionário inválido." });
+  }
 
   try {
-    const result = await pool.query("DELETE FROM funcionarios WHERE id = $1 RETURNING *", [
-      id,
-    ]);
+    const result = await pool.query(
+      `SELECT
+         funcionario.nome,
+         (SELECT COUNT(*)::int FROM tarefas
+          WHERE funcionario_id = funcionario.id AND finalizado IS NOT TRUE) AS tarefas_abertas,
+         (SELECT COUNT(*)::int FROM tarefas
+          WHERE funcionario_id = funcionario.id AND finalizado IS TRUE) AS tarefas_concluidas,
+         (SELECT COUNT(*)::int FROM escalas
+          WHERE funcionario_id = funcionario.id) AS escalas,
+         (SELECT COUNT(*)::int FROM checklist_dias
+          WHERE responsavel_id = funcionario.id AND concluido = TRUE) AS itens_checklist_concluidos
+       FROM funcionarios AS funcionario
+       WHERE funcionario.id = $1`,
+      [id],
+    );
 
     if (result.rowCount === 0) {
+      return res.status(404).json({ message: "Funcionário não encontrado." });
+    }
+
+    return res.status(200).json(result.rows[0]);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete("/:id", autenticarAdmin, async (req, res) => {
+  const id = idValido(req.params.id);
+  if (!id) {
+    return res.status(400).json({ error: "Identificador do funcionário inválido." });
+  }
+
+  if (Number(req.usuarioId) === id) {
+    return res.status(409).json({ error: "Não é possível excluir o administrador da sessão atual." });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const funcionario = await client.query(
+      "SELECT id FROM funcionarios WHERE id = $1 FOR UPDATE",
+      [id],
+    );
+
+    if (funcionario.rowCount === 0) {
+      await client.query("ROLLBACK");
       return res.status(404).json({ message: "Funcionário não encontrado" });
     }
+
+    await client.query("DELETE FROM tarefas WHERE funcionario_id = $1", [id]);
+    await client.query("DELETE FROM escalas WHERE funcionario_id = $1", [id]);
+    await client.query("DELETE FROM checklist_dias WHERE responsavel_id = $1", [id]);
+    await client.query("DELETE FROM funcionarios WHERE id = $1", [id]);
+    await client.query("COMMIT");
+
     res.status(200).json({ message: "Funcionário excluído com sucesso" });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    await client.query("ROLLBACK");
+    if (error.code === "23503") {
+      return res.status(409).json({
+        error: "Não foi possível excluir o funcionário por causa de outros registros vinculados.",
+      });
+    }
+    return res.status(500).json({ error: error.message });
+  } finally {
+    client.release();
   }
 });
 

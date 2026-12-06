@@ -30,6 +30,7 @@ async function autenticarAdmin(req, res, next) {
       return res.status(403).json({ error: "Acesso restrito a administradores." });
     }
 
+    req.usuarioId = usuarioId;
     return next();
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {
