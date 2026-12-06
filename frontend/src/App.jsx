@@ -1,5 +1,4 @@
 import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
-import Signup from './pages/Singup';
 import Login from './pages/Login';
 import VisaoGeral from './pages/Home';
 import Funcionarios from './pages/Funcionarios';
@@ -41,7 +40,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
-        <Route path="/signup" element={< Signup/>} />
+        <Route path="/signup" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/visao-geral" element={<RotaPrivada><VisaoGeral /></RotaPrivada>} />
         <Route path="/minha-escala" element={<RotaPrivada><MinhaEscala /></RotaPrivada>} />

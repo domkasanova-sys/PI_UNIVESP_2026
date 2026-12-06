@@ -102,14 +102,10 @@ function Login() {
             >
               {carregando ? "AGUARDE..." : "ENTRAR"}
             </button>
-            <button
-              id="btnCadastrar"
-              onClick={() => navigate("/signup")}
-              disabled={carregando}
-            >
-              CADASTRAR
-            </button>
           </div>
+          <p className="cadastroAviso">
+            Novos acessos são criados por um administrador.
+          </p>
         </div>
       </div>
     </div>

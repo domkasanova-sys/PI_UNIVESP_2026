@@ -117,15 +117,9 @@
   cursor: pointer;
 }
 
-#btnCadastrar {
-  flex: 1;
-  padding: 12px;
-  background: #5a5f6e;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
+.cadastroAviso {
+  margin: 14px 0 0;
+  color: #666;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  cursor: pointer;
+  text-align: center;
 }

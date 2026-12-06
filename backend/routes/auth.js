@@ -3,8 +3,9 @@ const router = express.Router();
 const pool = require("../db");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const autenticarAdmin = require("../middleware/autenticarAdmin");
 
-router.post("/cadastro", async (req, res) => {
+router.post("/cadastro", autenticarAdmin, async (req, res) => {
   const { nome, cargo, username, senha } = req.body;
 
   try {
