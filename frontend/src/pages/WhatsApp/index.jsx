@@ -76,12 +76,10 @@ function WhatsApp() {
   }
 
   const apiConfigurada = status?.apiConfigurada === true;
-  const modeloRecadoConfigurado = status?.templateRecadoConfigurado === true;
   const podeEnviar =
     !carregando &&
     !enviando &&
     apiConfigurada &&
-    modeloRecadoConfigurado &&
     destinatarios.length > 0;
 
   return (
@@ -99,13 +97,6 @@ function WhatsApp() {
             {status?.faltando?.length > 0 && (
               <span> Variáveis pendentes: {status.faltando.join(", ")}.</span>
             )}
-          </div>
-        )}
-
-        {apiConfigurada && !modeloRecadoConfigurado && (
-          <div className="whatsappAviso" role="status">
-            Configure WHATSAPP_TEMPLATE_RECADO no Render com o nome de um
-            modelo aprovado pela Meta.
           </div>
         )}
 
@@ -174,8 +165,8 @@ function WhatsApp() {
         )}
 
         <p className="whatsappNota">
-          O envio usa modelos aprovados pela Meta. A confirmação de envio pela API
-          não garante que a mensagem foi entregue ou lida.
+          O envio usa a API da Twilio para WhatsApp. A confirmação da API não
+          garante que a mensagem foi entregue ou lida.
         </p>
       </section>
     </Layout>

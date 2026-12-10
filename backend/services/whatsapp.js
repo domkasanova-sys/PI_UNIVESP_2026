@@ -1,17 +1,12 @@
 function obterConfiguracao() {
-  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
-  const telefoneId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const versao = process.env.WHATSAPP_API_VERSION?.trim() || "v23.0";
-  const idioma = process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || "pt_BR";
+  const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
+  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+  const remetente = process.env.TWILIO_WHATSAPP_FROM?.trim();
 
   return {
-    token,
-    telefoneId,
-    versao,
-    idioma,
-    versaoValida: /^v\d+\.\d+$/.test(versao),
-    templateTarefa: process.env.WHATSAPP_TEMPLATE_TAREFA?.trim(),
-    templateRecado: process.env.WHATSAPP_TEMPLATE_RECADO?.trim(),
+    accountSid,
+    authToken,
+    remetente,
   };
 }
 
@@ -19,62 +14,63 @@ function obterStatusWhatsApp() {
   const config = obterConfiguracao();
   const faltando = [];
 
-  if (!config.token) faltando.push("WHATSAPP_ACCESS_TOKEN");
-  if (!config.telefoneId) faltando.push("WHATSAPP_PHONE_NUMBER_ID");
-  if (!config.versaoValida) faltando.push("WHATSAPP_API_VERSION");
+  if (!config.accountSid) faltando.push("TWILIO_ACCOUNT_SID");
+  if (!config.authToken) faltando.push("TWILIO_AUTH_TOKEN");
+  if (!config.remetente) faltando.push("TWILIO_WHATSAPP_FROM");
 
   return {
     apiConfigurada: faltando.length === 0,
-    templateTarefaConfigurado: Boolean(config.templateTarefa),
-    templateRecadoConfigurado: Boolean(config.templateRecado),
+    templateTarefaConfigurado: faltando.length === 0,
+    templateRecadoConfigurado: faltando.length === 0,
+    provedor: "twilio",
     faltando,
   };
 }
 
-async function enviarModeloWhatsApp({ telefone, nomeModelo, parametros }) {
+function normalizarTelefoneWhatsapp(telefone) {
+  let numero = String(telefone || "").replace(/\D/g, "");
+  if (numero.length === 10 || numero.length === 11) numero = `55${numero}`;
+  return numero;
+}
+
+async function enviarMensagemWhatsApp({ telefone, mensagem }) {
   const config = obterConfiguracao();
   const ausentes = [];
-  if (!config.token) ausentes.push("WHATSAPP_ACCESS_TOKEN");
-  if (!config.telefoneId) ausentes.push("WHATSAPP_PHONE_NUMBER_ID");
-  if (!config.versaoValida) ausentes.push("WHATSAPP_API_VERSION");
-  if (!nomeModelo) ausentes.push("modelo aprovado do WhatsApp");
+  if (!config.accountSid) ausentes.push("TWILIO_ACCOUNT_SID");
+  if (!config.authToken) ausentes.push("TWILIO_AUTH_TOKEN");
+  if (!config.remetente) ausentes.push("TWILIO_WHATSAPP_FROM");
 
   if (ausentes.length > 0) {
     throw new Error(`Integração WhatsApp incompleta: ${ausentes.join(", ")}.`);
   }
 
-  const destinatario = String(telefone || "").replace(/\D/g, "");
+  const destinatario = normalizarTelefoneWhatsapp(telefone);
   if (!/^\d{8,15}$/.test(destinatario)) {
     throw new Error("O número precisa incluir o código do país, por exemplo +55.");
   }
 
+  const texto = String(mensagem || "").trim();
+  if (!texto) {
+    throw new Error("A mensagem do WhatsApp não pode estar vazia.");
+  }
+
+  const corpo = new URLSearchParams({
+    From: config.remetente.startsWith("whatsapp:")
+      ? config.remetente
+      : `whatsapp:${config.remetente}`,
+    To: `whatsapp:+${destinatario}`,
+    Body: texto,
+  });
+
   const resposta = await fetch(
-    `https://graph.facebook.com/${config.versao}/${config.telefoneId}/messages`,
+    `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(config.accountSid)}/Messages.json`,
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${config.token}`,
-        "Content-Type": "application/json",
+        Authorization: `Basic ${Buffer.from(`${config.accountSid}:${config.authToken}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: destinatario,
-        type: "template",
-        template: {
-          name: nomeModelo,
-          language: { code: config.idioma },
-          components: [
-            {
-              type: "body",
-              parameters: parametros.map((texto) => ({
-                type: "text",
-                text: String(texto),
-              })),
-            },
-          ],
-        },
-      }),
+      body: corpo,
     }
   );
 
@@ -87,16 +83,18 @@ async function enviarModeloWhatsApp({ telefone, nomeModelo, parametros }) {
 
   if (!resposta.ok) {
     throw new Error(
-      resultado.error?.message || `A API do WhatsApp respondeu com HTTP ${resposta.status}.`
+      resultado.message || `A API da Twilio respondeu com HTTP ${resposta.status}.`
     );
   }
 
-  const idMensagem = resultado.messages?.[0]?.id;
-  if (!idMensagem) {
-    throw new Error("A API do WhatsApp não confirmou o recebimento da mensagem.");
+  if (!resultado.sid) {
+    throw new Error("A Twilio não confirmou o recebimento da mensagem.");
   }
 
-  return idMensagem;
+  return resultado.sid;
 }
 
-module.exports = { enviarModeloWhatsApp, obterStatusWhatsApp };
+module.exports = {
+  enviarMensagemWhatsApp,
+  obterStatusWhatsApp,
+};
