@@ -82,6 +82,11 @@ async function enviarMensagemWhatsApp({ telefone, mensagem }) {
   }
 
   if (!resposta.ok) {
+    if (resultado.code === 20003) {
+      throw new Error(
+        "A autenticação da Twilio falhou. Confirme TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN no Render e reinicie o serviço."
+      );
+    }
     throw new Error(
       resultado.message || `A API da Twilio respondeu com HTTP ${resposta.status}.`
     );
