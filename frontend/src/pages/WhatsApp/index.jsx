@@ -76,12 +76,10 @@ function WhatsApp() {
   }
 
   const apiConfigurada = status?.apiConfigurada === true;
-  const modeloRecadoConfigurado = status?.templateRecadoConfigurado === true;
   const podeEnviar =
     !carregando &&
     !enviando &&
     apiConfigurada &&
-    modeloRecadoConfigurado &&
     destinatarios.length > 0;
 
   return (
@@ -102,10 +100,10 @@ function WhatsApp() {
           </div>
         )}
 
-        {apiConfigurada && !modeloRecadoConfigurado && (
+        {apiConfigurada && status?.templateRecadoConfigurado !== true && (
           <div className="whatsappAviso" role="status">
-            Configure TWILIO_WHATSAPP_TEMPLATE_RECADO_SID no Render com o
-            ContentSid de um modelo aprovado para WhatsApp.
+            No Sandbox, o texto livre só pode ser enviado nas 24 horas após o
+            destinatário mandar uma mensagem para o WhatsApp.
           </div>
         )}
 

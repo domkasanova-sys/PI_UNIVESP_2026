@@ -46,13 +46,12 @@ function normalizarRemetenteWhatsapp(remetente) {
   return `whatsapp:${numero}`;
 }
 
-async function enviarTemplateWhatsApp({ telefone, contentSid, variaveis }) {
+async function enviarMensagemWhatsApp({ telefone, mensagem, contentSid, variaveis }) {
   const config = obterConfiguracao();
   const ausentes = [];
   if (!config.accountSid) ausentes.push("TWILIO_ACCOUNT_SID");
   if (!config.authToken) ausentes.push("TWILIO_AUTH_TOKEN");
   if (!config.remetente) ausentes.push("TWILIO_WHATSAPP_FROM");
-  if (!contentSid) ausentes.push("ContentSid do modelo Twilio");
 
   if (ausentes.length > 0) {
     throw new Error(`Integração WhatsApp incompleta: ${ausentes.join(", ")}.`);
@@ -63,12 +62,21 @@ async function enviarTemplateWhatsApp({ telefone, contentSid, variaveis }) {
     throw new Error("O número precisa incluir o código do país, por exemplo +55.");
   }
 
+  const texto = String(mensagem || "").trim();
+  if (!contentSid && !texto) {
+    throw new Error("A mensagem do WhatsApp não pode estar vazia.");
+  }
+
   const corpo = new URLSearchParams({
     From: normalizarRemetenteWhatsapp(config.remetente),
     To: `whatsapp:+${destinatario}`,
-    ContentSid: contentSid,
   });
-  if (variaveis?.length) {
+  if (contentSid) {
+    corpo.set("ContentSid", contentSid);
+  } else {
+    corpo.set("Body", texto);
+  }
+  if (contentSid && variaveis?.length) {
     corpo.set(
       "ContentVariables",
       JSON.stringify(Object.fromEntries(variaveis.map((valor, indice) => [
@@ -102,6 +110,11 @@ async function enviarTemplateWhatsApp({ telefone, contentSid, variaveis }) {
         "A autenticação da Twilio falhou. Confirme TWILIO_ACCOUNT_SID e TWILIO_AUTH_TOKEN no Render e reinicie o serviço."
       );
     }
+    if (resultado.code === 63016) {
+      throw new Error(
+        "A janela de atendimento do WhatsApp expirou. O destinatário precisa enviar uma mensagem ao Sandbox nas últimas 24 horas ou o envio precisa usar um modelo aprovado."
+      );
+    }
     throw new Error(
       resultado.message || `A API da Twilio respondeu com HTTP ${resposta.status}.`
     );
@@ -115,6 +128,6 @@ async function enviarTemplateWhatsApp({ telefone, contentSid, variaveis }) {
 }
 
 module.exports = {
-  enviarTemplateWhatsApp,
+  enviarMensagemWhatsApp,
   obterStatusWhatsApp,
 };
