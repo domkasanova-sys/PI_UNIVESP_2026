@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const autenticarAdmin = require("../middleware/autenticarAdmin");
-const { enviarMensagemWhatsApp, obterStatusWhatsApp } = require("../services/whatsapp");
+const { enviarTemplateWhatsApp, obterStatusWhatsApp } = require("../services/whatsapp");
 
 router.use(autenticarAdmin);
 
@@ -50,10 +50,13 @@ router.post("/mensagens", async (req, res) => {
   }
 
   const status = obterStatusWhatsApp();
-  if (!status.apiConfigurada) {
+  if (!status.apiConfigurada || !status.templateRecadoConfigurado) {
     return res.status(503).json({
       error: "A integração WhatsApp ainda não está configurada por completo.",
-      faltando: status.faltando,
+      faltando: [
+        ...status.faltando,
+        ...status.faltandoTemplateRecado,
+      ],
     });
   }
 
@@ -80,9 +83,10 @@ router.post("/mensagens", async (req, res) => {
     const resultados = [];
     for (const destinatario of result.rows) {
       try {
-        const idMensagem = await enviarMensagemWhatsApp({
+        const idMensagem = await enviarTemplateWhatsApp({
           telefone: destinatario.telefone_whatsapp,
-          mensagem: `Olá, ${destinatario.nome}! ${mensagem}`,
+          contentSid: process.env.TWILIO_WHATSAPP_TEMPLATE_RECADO_SID?.trim(),
+          variaveis: [destinatario.nome, mensagem],
         });
         resultados.push({
           funcionario_id: destinatario.id,

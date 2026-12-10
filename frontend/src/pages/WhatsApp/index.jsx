@@ -76,10 +76,12 @@ function WhatsApp() {
   }
 
   const apiConfigurada = status?.apiConfigurada === true;
+  const modeloRecadoConfigurado = status?.templateRecadoConfigurado === true;
   const podeEnviar =
     !carregando &&
     !enviando &&
     apiConfigurada &&
+    modeloRecadoConfigurado &&
     destinatarios.length > 0;
 
   return (
@@ -97,6 +99,13 @@ function WhatsApp() {
             {status?.faltando?.length > 0 && (
               <span> Variáveis pendentes: {status.faltando.join(", ")}.</span>
             )}
+          </div>
+        )}
+
+        {apiConfigurada && !modeloRecadoConfigurado && (
+          <div className="whatsappAviso" role="status">
+            Configure TWILIO_WHATSAPP_TEMPLATE_RECADO_SID no Render com o
+            ContentSid de um modelo aprovado para WhatsApp.
           </div>
         )}
 

@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const autenticarAdmin = require("../middleware/autenticarAdmin");
-const { enviarMensagemWhatsApp, obterStatusWhatsApp } = require("../services/whatsapp");
+const { enviarTemplateWhatsApp, obterStatusWhatsApp } = require("../services/whatsapp");
 
 async function notificarTarefaWhatsApp(tarefa) {
   if (!tarefa.funcionario_id) {
@@ -10,10 +10,14 @@ async function notificarTarefaWhatsApp(tarefa) {
   }
 
   const statusConfiguracao = obterStatusWhatsApp();
-  if (!statusConfiguracao.apiConfigurada) {
+  if (!statusConfiguracao.apiConfigurada || !statusConfiguracao.templateTarefaConfigurado) {
     return {
       status: "nao_configurado",
-      mensagem: "Configure as credenciais da Twilio no Render.",
+      mensagem: `Configure as credenciais e o modelo aprovado da Twilio no Render${
+        statusConfiguracao.faltandoTemplateTarefa.length
+          ? ` (${statusConfiguracao.faltandoTemplateTarefa.join(", ")})`
+          : ""
+      }.`,
     };
   }
 
@@ -40,9 +44,10 @@ async function notificarTarefaWhatsApp(tarefa) {
     const prazo = tarefa.prazo
       ? String(tarefa.prazo).slice(0, 10).split("-").reverse().join("/")
       : "Sem prazo";
-    await enviarMensagemWhatsApp({
+    await enviarTemplateWhatsApp({
       telefone: destinatario.telefone_whatsapp,
-      mensagem: `Olá, ${destinatario.nome}! Nova tarefa: ${tarefa.titulo}. Prazo: ${prazo}.`,
+      contentSid: process.env.TWILIO_WHATSAPP_TEMPLATE_TAREFA_SID?.trim(),
+      variaveis: [destinatario.nome, tarefa.titulo, prazo],
     });
 
     return { status: "aceito", mensagem: "A API do WhatsApp aceitou o aviso." };
