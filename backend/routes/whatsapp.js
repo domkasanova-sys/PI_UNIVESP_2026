@@ -32,12 +32,13 @@ router.post("/mensagens", async (req, res) => {
   const mensagem = typeof req.body.mensagem === "string"
     ? req.body.mensagem.trim()
     : "";
+  const contentSid = process.env.TWILIO_WHATSAPP_TEMPLATE_RECADO_SID?.trim();
   const funcionarioId = req.body.funcionario_id === null ||
     req.body.funcionario_id === undefined
     ? null
     : Number(req.body.funcionario_id);
 
-  if (!mensagem) {
+  if (!contentSid && !mensagem) {
     return res.status(400).json({ error: "Escreva o recado que deseja enviar." });
   }
 
@@ -83,8 +84,7 @@ router.post("/mensagens", async (req, res) => {
         const idMensagem = await enviarMensagemWhatsApp({
           telefone: destinatario.telefone_whatsapp,
           mensagem: `Olá, ${destinatario.nome}! ${mensagem}`,
-          contentSid: process.env.TWILIO_WHATSAPP_TEMPLATE_RECADO_SID?.trim(),
-          variaveis: [destinatario.nome, mensagem],
+          contentSid,
         });
         resultados.push({
           funcionario_id: destinatario.id,

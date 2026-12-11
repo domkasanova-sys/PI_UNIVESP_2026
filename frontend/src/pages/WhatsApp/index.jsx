@@ -76,11 +76,13 @@ function WhatsApp() {
   }
 
   const apiConfigurada = status?.apiConfigurada === true;
+  const templateFixoConfigurado = status?.templateRecadoFixo === true;
   const podeEnviar =
     !carregando &&
     !enviando &&
     apiConfigurada &&
     destinatarios.length > 0;
+  const podeEnviarRecado = podeEnviar && (templateFixoConfigurado || Boolean(mensagem.trim()));
 
   return (
     <Layout title="Recados pelo WhatsApp" ativo="Recados WhatsApp">
@@ -100,7 +102,14 @@ function WhatsApp() {
           </div>
         )}
 
-        {apiConfigurada && status?.templateRecadoConfigurado !== true && (
+        {templateFixoConfigurado && (
+          <div className="whatsappAviso" role="status">
+            Envio de teste: será enviado o modelo fixo da Twilio. O texto
+            personalizado não será incluído.
+          </div>
+        )}
+
+        {apiConfigurada && !templateFixoConfigurado && (
           <div className="whatsappAviso" role="status">
             No Sandbox, o texto livre só pode ser enviado nas 24 horas após o
             destinatário mandar uma mensagem para o WhatsApp.
@@ -133,23 +142,27 @@ function WhatsApp() {
             ))}
           </select>
 
-          <label htmlFor="mensagemWhatsapp">Recado</label>
-          <textarea
-            id="mensagemWhatsapp"
-            value={mensagem}
-            onChange={(event) => setMensagem(event.target.value)}
-            maxLength={900}
-            rows={5}
-            placeholder="Escreva o recado para os funcionários"
-            disabled={enviando}
-            required
-          />
-          <span className="whatsappContador">{mensagem.length}/900</span>
+          {!templateFixoConfigurado && (
+            <>
+              <label htmlFor="mensagemWhatsapp">Recado</label>
+              <textarea
+                id="mensagemWhatsapp"
+                value={mensagem}
+                onChange={(event) => setMensagem(event.target.value)}
+                maxLength={900}
+                rows={5}
+                placeholder="Escreva o recado para os funcionários"
+                disabled={enviando}
+                required
+              />
+              <span className="whatsappContador">{mensagem.length}/900</span>
+            </>
+          )}
 
           <button
             className="whatsappEnviar"
             type="submit"
-            disabled={!podeEnviar || !mensagem.trim()}
+            disabled={!podeEnviarRecado}
           >
             {enviando ? "ENVIANDO..." : "ENVIAR RECADO"}
           </button>

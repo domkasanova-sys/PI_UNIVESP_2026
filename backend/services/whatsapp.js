@@ -26,6 +26,7 @@ function obterStatusWhatsApp() {
     apiConfigurada: faltando.length === 0,
     templateTarefaConfigurado: Boolean(config.templateTarefaSid),
     templateRecadoConfigurado: Boolean(config.templateRecadoSid),
+    templateRecadoFixo: Boolean(config.templateRecadoSid),
     faltandoTemplateTarefa: config.templateTarefaSid ? [] : ["TWILIO_WHATSAPP_TEMPLATE_TAREFA_SID"],
     faltandoTemplateRecado: config.templateRecadoSid ? [] : ["TWILIO_WHATSAPP_TEMPLATE_RECADO_SID"],
     provedor: "twilio",
